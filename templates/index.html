@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>基金投资建议系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>基金投资建议系统</h1>
+            <nav>
+                <button class="nav-btn active" data-page="timing">买入/卖出时机分析</button>
+                <button class="nav-btn" data-page="profile">投资风格配置</button>
+            </nav>
+        </header>
+
+        <!-- 买入/卖出时机分析页面 -->
+        <div id="timing-page" class="page active">
+            <div class="card">
+                <h2>基金买入/卖出时机分析</h2>
+                <div class="form-group">
+                    <label for="fund-code">基金代码：</label>
+                    <input type="text" id="fund-code" placeholder="请输入基金代码，如：000001" maxlength="6">
+                    <button id="analyze-btn" class="btn btn-primary">分析</button>
+                </div>
+                
+                <div id="loading" class="loading" style="display: none;">
+                    <p>正在分析中，请稍候...</p>
+                </div>
+
+                <div id="analysis-result" class="result-card" style="display: none;">
+                    <h3>分析结果</h3>
+                    <div id="advice-section" class="advice-section"></div>
+                    <div id="indicators-section" class="indicators-section"></div>
+                    <div id="trend-section" class="trend-section"></div>
+                    <div id="details-section" class="details-section"></div>
+                </div>
+
+                <div id="error-message" class="error-message" style="display: none;"></div>
+            </div>
+        </div>
+
+        <!-- 投资风格配置页面 -->
+        <div id="profile-page" class="page">
+            <div class="card">
+                <h2>投资风格配置管理</h2>
+                
+                <div class="profile-section">
+                    <h3>预设配置</h3>
+                    <div id="preset-profiles" class="profile-list"></div>
+                </div>
+
+                <div class="profile-section">
+                    <h3>自定义配置</h3>
+                    <button id="add-custom-btn" class="btn btn-secondary">添加自定义配置</button>
+                    <div id="custom-profiles" class="profile-list"></div>
+                </div>
+
+                <div id="profile-form" class="profile-form" style="display: none;">
+                    <h3>配置详情</h3>
+                    <div class="form-group">
+                        <label for="profile-name">配置名称：</label>
+                        <input type="text" id="profile-name" placeholder="请输入配置名称">
+                    </div>
+                    <div class="form-group">
+                        <label for="equity-fund">权益类基金比例（%）：</label>
+                        <input type="number" id="equity-fund" min="0" max="100" step="0.1">
+                    </div>
+                    <div class="form-group">
+                        <label for="bond-fund">债基/R2、R3理财比例（%）：</label>
+                        <input type="number" id="bond-fund" min="0" max="100" step="0.1">
+                    </div>
+                    <div class="form-group">
+                        <label for="deposit-insurance">存款/保险比例（%）：</label>
+                        <input type="number" id="deposit-insurance" min="0" max="100" step="0.1">
+                    </div>
+                    <div class="form-group">
+                        <span id="total-percent" class="total-percent">总计：0%</span>
+                    </div>
+                    <div class="form-actions">
+                        <button id="save-profile-btn" class="btn btn-primary">保存</button>
+                        <button id="cancel-profile-btn" class="btn btn-secondary">取消</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
+
