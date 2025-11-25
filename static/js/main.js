@@ -159,6 +159,37 @@ function displayFundInfo(fundInfo) {
         '<strong>⚠️ 注意：</strong>无法获取该基金的真实数据，当前显示的是模拟数据，仅供参考。' +
         '</div>' : '';
     
+    // 处理交易状态显示
+    const purchaseStatus = fundInfo.purchase_status || '';
+    const redeemStatus = fundInfo.redeem_status || '';
+    
+    function getStatusColor(status) {
+        if (!status) return '#666';
+        if (status.includes('开放')) return '#28a745';
+        if (status.includes('限制')) return '#ffc107';
+        if (status.includes('暂停')) return '#dc3545';
+        return '#666';
+    }
+    
+    const purchaseStatusHtml = purchaseStatus ? 
+        `<div class="fund-info-item">
+            <span>申购状态：</span>
+            <span style="color: ${getStatusColor(purchaseStatus)}; font-weight: bold;">${purchaseStatus}</span>
+        </div>` : '';
+    
+    const redeemStatusHtml = redeemStatus ? 
+        `<div class="fund-info-item">
+            <span>赎回状态：</span>
+            <span style="color: ${getStatusColor(redeemStatus)}; font-weight: bold;">${redeemStatus}</span>
+        </div>` : '';
+    
+    // 累计净值显示
+    const accumulatedValueHtml = fundInfo.accumulated_value ? 
+        `<div class="fund-info-item">
+            <span>累计净值：</span>
+            <span><strong>${fundInfo.accumulated_value.toFixed(4)}</strong></span>
+        </div>` : '';
+    
     infoSection.style.display = 'block';
     infoSection.innerHTML = `
         <h4>基金基本信息</h4>
@@ -166,22 +197,22 @@ function displayFundInfo(fundInfo) {
             <span>基金代码：</span>
             <span><strong>${fundInfo.code || '未知'}</strong></span>
         </div>
-        <div class="fund-info-item">
-            <span>基金名称：</span>
-            <span><strong>${fundInfo.name || '未知'}</strong></span>
-        </div>
+     
         <div class="fund-info-item">
             <span>基金类型：</span>
             <span>${fundInfo.type || '未知'}</span>
         </div>
         <div class="fund-info-item">
-            <span>最新净值：</span>
+            <span>单位净值：</span>
             <span><strong>${fundInfo.net_value ? fundInfo.net_value.toFixed(4) : '未知'}</strong></span>
         </div>
+        ${accumulatedValueHtml}
         <div class="fund-info-item">
             <span>更新日期：</span>
             <span>${fundInfo.update_time || '未知'}</span>
         </div>
+        ${purchaseStatusHtml}
+        ${redeemStatusHtml}
         ${mockWarning}
     `;
 }
@@ -265,18 +296,33 @@ function displayDataTable(historyData) {
     // 只显示最近100条数据，避免表格过长
     const displayData = historyData.slice(-100).reverse();
     
+    function getStatusColor(status) {
+        if (!status) return '#666';
+        if (status.includes('开放')) return '#28a745';
+        if (status.includes('限制')) return '#ffc107';
+        if (status.includes('暂停')) return '#dc3545';
+        return '#666';
+    }
+    
     displayData.forEach(item => {
         const row = document.createElement('tr');
         const changeClass = item.change >= 0 ? 'positive' : 'negative';
         const changeColor = item.change >= 0 ? '#28a745' : '#dc3545';
         const changeSign = item.change >= 0 ? '+' : '';
         
+        const accumulatedValue = item.accumulated_value !== undefined ? item.accumulated_value.toFixed(4) : item.net_value.toFixed(4);
+        const purchaseStatus = item.purchase_status || '-';
+        const redeemStatus = item.redeem_status || '-';
+        
         row.innerHTML = `
             <td>${item.date}</td>
             <td>${item.net_value.toFixed(4)}</td>
+            <td>${accumulatedValue}</td>
             <td style="color: ${changeColor}; font-weight: bold;">
                 ${changeSign}${item.change.toFixed(2)}%
             </td>
+            <td style="color: ${getStatusColor(purchaseStatus)}; font-size: 12px;">${purchaseStatus}</td>
+            <td style="color: ${getStatusColor(redeemStatus)}; font-size: 12px;">${redeemStatus}</td>
         `;
         tbody.appendChild(row);
     });
@@ -284,7 +330,7 @@ function displayDataTable(historyData) {
     if (historyData.length > 100) {
         const infoRow = document.createElement('tr');
         infoRow.innerHTML = `
-            <td colspan="3" style="text-align: center; color: #666; font-style: italic;">
+            <td colspan="6" style="text-align: center; color: #666; font-style: italic;">
                 仅显示最近100条数据，共${historyData.length}条
             </td>
         `;

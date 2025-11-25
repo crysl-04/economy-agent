@@ -416,9 +416,25 @@ nav {
 
 .data-table th,
 .data-table td {
-    padding: 10px;
+    padding: 8px;
     text-align: left;
     border-bottom: 1px solid #eee;
+    font-size: 13px;
+}
+
+.data-table th:nth-child(1),
+.data-table td:nth-child(1) {
+    min-width: 100px;
+}
+
+.data-table th:nth-child(4),
+.data-table td:nth-child(4),
+.data-table th:nth-child(5),
+.data-table td:nth-child(5),
+.data-table th:nth-child(6),
+.data-table td:nth-child(6) {
+    min-width: 90px;
+    text-align: center;
 }
 
 .data-table tbody tr:hover {

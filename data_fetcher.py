@@ -105,7 +105,11 @@ class FundDataFetcher:
         cache_key = self._get_cache_key(fund_code, f'history_{days}')
         cached = self._load_cache(cache_key)
         if cached:
-            print(f"[数据获取] 从缓存加载数据，共{len(cached)}条")
+            # 处理缓存数据格式（可能是字典或列表）
+            if isinstance(cached, dict) and 'history' in cached:
+                print(f"[数据获取] 从缓存加载数据，共{len(cached['history'])}条")
+            elif isinstance(cached, list):
+                print(f"[数据获取] 从缓存加载数据，共{len(cached)}条")
             return cached
         print(f"[数据获取] 缓存未命中，开始请求API...")
         
@@ -163,7 +167,12 @@ class FundDataFetcher:
                     print(f"[API请求] 响应前500字符: {response_text[:500]}")
                 
                 data = self._parse_eastmoney_history(response_text, fund_code)
-                if data and len(data) > 0:
+                if data and isinstance(data, dict) and 'history' in data and len(data['history']) > 0:
+                    self._save_cache(cache_key, data)
+                    print(f"[数据获取] ✓ 成功获取基金{fund_code}的历史数据，共{len(data['history'])}条")
+                    return data
+                elif data and isinstance(data, list) and len(data) > 0:
+                    # 兼容旧格式（列表）
                     self._save_cache(cache_key, data)
                     print(f"[数据获取] ✓ 成功获取基金{fund_code}的历史数据，共{len(data)}条")
                     return data
@@ -222,11 +231,25 @@ class FundDataFetcher:
                     response = self.session.get(url, timeout=10)
                     if response.status_code == 200:
                         soup = BeautifulSoup(response.text, 'html.parser')
-                        # 从title提取基金名称
+                        
+                        # 使用多种方法提取基金名称
+                        name = None
                         title = soup.find('title')
                         if title:
-                            name = title.get_text(strip=True).split('_')[0].split('(')[0]
-                        else:
+                            title_text = title.get_text(strip=True)
+                            if '_' in title_text:
+                                name = title_text.split('_')[0].strip()
+                            elif '(' in title_text:
+                                name = title_text.split('(')[0].strip()
+                            else:
+                                name = title_text.replace('东方财富网', '').replace('_', '').strip()
+                        
+                        if not name or name == '':
+                            name_elem = soup.find('div', class_='fundDetail-tit')
+                            if name_elem:
+                                name = name_elem.get_text(strip=True)
+                        
+                        if not name or name == '':
                             name = f'基金{fund_code}'
                         
                         return {
@@ -260,6 +283,24 @@ class FundDataFetcher:
                 'update_time': datetime.now().strftime('%Y-%m-%d')
             }
     
+    def _get_fund_type_name(self, fund_type_code):
+        """将基金类型代码转换为中文名称"""
+        fund_type_map = {
+            '001': '股票型',
+            '002': '混合型',
+            '003': '债券型',
+            '004': '指数型',
+            '005': 'QDII',
+            '006': 'ETF',
+            '007': 'LOF',
+            '008': '货币型',
+            '009': '保本型',
+            '010': '分级基金',
+            '011': '封闭式',
+            '012': '其他'
+        }
+        return fund_type_map.get(str(fund_type_code), str(fund_type_code))
+    
     def _parse_eastmoney_info(self, text, fund_code):
         """解析东方财富返回的基金信息"""
         try:
@@ -270,12 +311,44 @@ class FundDataFetcher:
                 from bs4 import BeautifulSoup
                 try:
                     soup = BeautifulSoup(response.text, 'html.parser')
-                    # 提取基金名称
-                    name_elem = soup.find('div', class_='fundDetail-tit')
-                    if name_elem:
-                        name = name_elem.get_text(strip=True)
-                    else:
+                    
+                    # 方法1: 从title标签提取基金名称
+                    name = None
+                    title = soup.find('title')
+                    if title:
+                        title_text = title.get_text(strip=True)
+                        # title格式通常是: "基金名称_基金代码_基金类型_东方财富网"
+                        if '_' in title_text:
+                            name = title_text.split('_')[0].strip()
+                        elif '(' in title_text:
+                            name = title_text.split('(')[0].strip()
+                        else:
+                            name = title_text.replace('东方财富网', '').replace('_', '').strip()
+                    
+                    # 方法2: 从fundDetail-tit类提取
+                    if not name or name == '':
+                        name_elem = soup.find('div', class_='fundDetail-tit')
+                        if name_elem:
+                            name = name_elem.get_text(strip=True)
+                    
+                    # 方法3: 从h1标签提取
+                    if not name or name == '':
+                        h1_elem = soup.find('h1')
+                        if h1_elem:
+                            name = h1_elem.get_text(strip=True)
+                    
+                    # 方法4: 从data-name属性提取
+                    if not name or name == '':
+                        name_elem = soup.find(attrs={'data-name': True})
+                        if name_elem:
+                            name = name_elem.get('data-name', '').strip()
+                    
+                    # 如果还是获取不到，使用默认值
+                    if not name or name == '':
                         name = f'基金{fund_code}'
+                        print(f"[基金信息] 无法从网页提取基金名称，使用默认值: {name}")
+                    else:
+                        print(f"[基金信息] 成功提取基金名称: {name}")
                     
                     # 提取净值
                     net_value = 0.0
@@ -289,12 +362,14 @@ class FundDataFetcher:
                     return {
                         'code': fund_code,
                         'name': name,
-                        'type': '混合型',
+                        'type': '混合型',  # 默认值，实际类型从历史数据API获取
                         'net_value': net_value,
                         'update_time': datetime.now().strftime('%Y-%m-%d')
                     }
-                except:
-                    pass
+                except Exception as e:
+                    print(f"[基金信息] 解析网页失败: {e}")
+                    import traceback
+                    traceback.print_exc()
             
             return {
                 'code': fund_code,
@@ -383,6 +458,20 @@ class FundDataFetcher:
                 print(f"[解析] ✗ Data字段为null，TotalCount={total_count}")
                 return None
             
+            # 提取基金类型等信息
+            fund_type = ''
+            sy_type = ''
+            if isinstance(data_obj, dict):
+                fund_type_raw = data_obj.get('FundType', '')
+                sy_type = data_obj.get('SYType', '')
+                # 将基金类型代码转换为中文名称
+                if fund_type_raw:
+                    fund_type = self._get_fund_type_name(fund_type_raw)
+                    print(f"[解析] 基金类型代码: {fund_type_raw}, 转换为: {fund_type}, 收益类型: {sy_type}")
+                else:
+                    fund_type = sy_type if sy_type else ''
+                    print(f"[解析] 基金类型: {fund_type}, 收益类型: {sy_type}")
+            
             # 获取LSJZList
             if isinstance(data_obj, dict):
                 print(f"[解析] Data是字典，键: {list(data_obj.keys())}")
@@ -405,11 +494,16 @@ class FundDataFetcher:
                     if not isinstance(item, dict):
                         continue
                     
-                    # 东方财富API返回的字段：
-                    # FSRQ: 日期（格式：2025-11-24 或 20241124）, DWJZ: 单位净值, JZZZL: 日增长率
+                    # 东方财富API返回的完整字段：
+                    # FSRQ: 日期, DWJZ: 单位净值, LJJZ: 累计净值, JZZZL: 日增长率
+                    # SGZT: 申购状态, SHZT: 赎回状态, FHFCZ: 分红/拆分
                     date_str = item.get('FSRQ', '')
                     net_value = item.get('DWJZ', '0')
+                    accumulated_value = item.get('LJJZ', '0')  # 累计净值
                     change_pct = item.get('JZZZL', '0')
+                    purchase_status = item.get('SGZT', '')  # 申购状态
+                    redeem_status = item.get('SHZT', '')  # 赎回状态
+                    dividend = item.get('FHFCZ', '')  # 分红/拆分
                     
                     # 处理日期格式
                     if not date_str:
@@ -426,12 +520,17 @@ class FundDataFetcher:
                     
                     try:
                         net_value_float = float(net_value) if net_value and net_value != '' else 0.0
+                        accumulated_value_float = float(accumulated_value) if accumulated_value and accumulated_value != '' else net_value_float
                         change_float = float(change_pct) if change_pct and change_pct != '' else 0.0
                         
                         result.append({
                             'date': date_formatted,
                             'net_value': net_value_float,
-                            'change': change_float
+                            'accumulated_value': accumulated_value_float,  # 累计净值
+                            'change': change_float,
+                            'purchase_status': purchase_status.strip() if purchase_status else '',  # 申购状态
+                            'redeem_status': redeem_status.strip() if redeem_status else '',  # 赎回状态
+                            'dividend': dividend.strip() if dividend else ''  # 分红/拆分
                         })
                     except (ValueError, TypeError) as e:
                         print(f"[解析] 解析数据项失败: {e}, 数据: {item}")
@@ -441,7 +540,13 @@ class FundDataFetcher:
                 # 按日期排序（从旧到新）
                 result.sort(key=lambda x: x['date'])
                 print(f"[解析] ✓ 成功解析{len(result)}条数据")
-                return result
+                # 返回包含历史数据和元数据的字典
+                return {
+                    'history': result,
+                    'fund_type': fund_type,
+                    'sy_type': sy_type,
+                    'total_count': total_count
+                }
             else:
                 print(f"[解析] ✗ 解析后没有有效数据")
                 return None
@@ -519,8 +624,30 @@ class FundDataFetcher:
         
         # 获取历史数据
         print(f"[数据获取] 步骤2: 获取历史净值数据...")
-        history = self.fetch_fund_history(fund_code, days)
-        print(f"[数据获取] 历史数据获取结果: {history is not None}, 条数: {len(history) if history else 0}")
+        history_result = self.fetch_fund_history(fund_code, days)
+        
+        # 处理新的返回格式（字典）或旧格式（列表）
+        history = None
+        fund_type_from_api = ''
+        sy_type_from_api = ''
+        total_count = 0
+        
+        if history_result:
+            if isinstance(history_result, dict) and 'history' in history_result:
+                # 新格式：包含历史数据和元数据
+                history = history_result['history']
+                fund_type_from_api = history_result.get('fund_type', '')
+                sy_type_from_api = history_result.get('sy_type', '')
+                total_count = history_result.get('total_count', 0)
+                print(f"[数据获取] 历史数据获取结果: 成功, 条数: {len(history) if history else 0}")
+            elif isinstance(history_result, list):
+                # 旧格式：直接是列表
+                history = history_result
+                print(f"[数据获取] 历史数据获取结果: 成功, 条数: {len(history) if history else 0}")
+            else:
+                print(f"[数据获取] 历史数据获取结果: 失败, 格式异常")
+        else:
+            print(f"[数据获取] 历史数据获取结果: 失败")
         
         # 如果无法获取真实数据，使用模拟数据（但会标记）
         use_mock_data = False
@@ -535,8 +662,9 @@ class FundDataFetcher:
             info = {
                 'code': fund_code,
                 'name': f'基金{fund_code}',
-                'type': '未知',
+                'type': fund_type_from_api or '未知',
                 'net_value': history[-1]['net_value'] if history else 1.0,
+                'accumulated_value': history[-1].get('accumulated_value', history[-1]['net_value']) if history else 1.0,
                 'update_time': history[-1]['date'] if history else datetime.now().strftime('%Y-%m-%d'),
                 'is_mock_data': use_mock_data  # 标记是否为模拟数据
             }
@@ -544,13 +672,21 @@ class FundDataFetcher:
             # 如果历史数据存在，使用历史数据中的最新净值更新
             if history and len(history) > 0:
                 info['net_value'] = history[-1]['net_value']
+                info['accumulated_value'] = history[-1].get('accumulated_value', history[-1]['net_value'])
                 info['update_time'] = history[-1]['date']
+                # 更新交易状态
+                info['purchase_status'] = history[-1].get('purchase_status', '')
+                info['redeem_status'] = history[-1].get('redeem_status', '')
+            # 如果API返回了基金类型，使用API的类型
+            if fund_type_from_api:
+                info['type'] = fund_type_from_api
             info['is_mock_data'] = use_mock_data
         
         return {
             'info': info,
             'history': history,
-            'is_mock_data': use_mock_data
+            'is_mock_data': use_mock_data,
+            'total_count': total_count
         }
     
     def _generate_mock_data(self, days):
