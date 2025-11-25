@@ -66,6 +66,12 @@ function displayAnalysisResult(data) {
     const resultDiv = document.getElementById('analysis-result');
     resultDiv.style.display = 'block';
     
+    // 显示基金基本信息
+    displayFundInfo(data.fund_info);
+    
+    // 显示历史数据
+    displayHistoryData(data.history_data);
+    
     // 显示建议
     const adviceSection = document.getElementById('advice-section');
     const advice = data.advice;
@@ -138,6 +144,152 @@ function translateTrend(trend) {
         'unknown': '未知'
     };
     return map[trend] || '未知';
+}
+
+function displayFundInfo(fundInfo) {
+    const infoSection = document.getElementById('fund-info-section');
+    if (!fundInfo) {
+        infoSection.style.display = 'none';
+        return;
+    }
+    
+    const isMockData = fundInfo.is_mock_data || false;
+    const mockWarning = isMockData ? 
+        '<div style="background: #fff3cd; padding: 10px; border-radius: 5px; margin-top: 10px; border-left: 4px solid #ffc107;">' +
+        '<strong>⚠️ 注意：</strong>无法获取该基金的真实数据，当前显示的是模拟数据，仅供参考。' +
+        '</div>' : '';
+    
+    infoSection.style.display = 'block';
+    infoSection.innerHTML = `
+        <h4>基金基本信息</h4>
+        <div class="fund-info-item">
+            <span>基金代码：</span>
+            <span><strong>${fundInfo.code || '未知'}</strong></span>
+        </div>
+        <div class="fund-info-item">
+            <span>基金名称：</span>
+            <span><strong>${fundInfo.name || '未知'}</strong></span>
+        </div>
+        <div class="fund-info-item">
+            <span>基金类型：</span>
+            <span>${fundInfo.type || '未知'}</span>
+        </div>
+        <div class="fund-info-item">
+            <span>最新净值：</span>
+            <span><strong>${fundInfo.net_value ? fundInfo.net_value.toFixed(4) : '未知'}</strong></span>
+        </div>
+        <div class="fund-info-item">
+            <span>更新日期：</span>
+            <span>${fundInfo.update_time || '未知'}</span>
+        </div>
+        ${mockWarning}
+    `;
+}
+
+function displayHistoryData(historyData) {
+    if (!historyData || historyData.length === 0) {
+        document.getElementById('data-section').style.display = 'none';
+        return;
+    }
+    
+    // 显示数据统计
+    displayDataStats(historyData);
+    
+    // 显示数据表格
+    displayDataTable(historyData);
+    
+    // 绑定切换按钮（移除旧的事件监听器，添加新的）
+    const toggleBtn = document.getElementById('toggle-data-btn');
+    const dataContent = document.getElementById('data-content');
+    
+    // 克隆节点以移除所有事件监听器
+    const newToggleBtn = toggleBtn.cloneNode(true);
+    toggleBtn.parentNode.replaceChild(newToggleBtn, toggleBtn);
+    
+    newToggleBtn.addEventListener('click', () => {
+        if (dataContent.style.display === 'none') {
+            dataContent.style.display = 'block';
+            newToggleBtn.textContent = '隐藏数据';
+        } else {
+            dataContent.style.display = 'none';
+            newToggleBtn.textContent = '显示数据';
+        }
+    });
+}
+
+function displayDataStats(historyData) {
+    const statsDiv = document.getElementById('data-stats');
+    
+    // 计算统计数据
+    const values = historyData.map(d => d.net_value).filter(v => v);
+    const changes = historyData.map(d => d.change).filter(c => c !== undefined);
+    
+    const maxValue = Math.max(...values);
+    const minValue = Math.min(...values);
+    const avgValue = values.reduce((a, b) => a + b, 0) / values.length;
+    const maxChange = Math.max(...changes);
+    const minChange = Math.min(...changes);
+    
+    statsDiv.innerHTML = `
+        <div class="stat-item">
+            <span class="stat-label">数据天数</span>
+            <span class="stat-value">${historyData.length}</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">最高净值</span>
+            <span class="stat-value">${maxValue.toFixed(4)}</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">最低净值</span>
+            <span class="stat-value">${minValue.toFixed(4)}</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">平均净值</span>
+            <span class="stat-value">${avgValue.toFixed(4)}</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">最大涨幅</span>
+            <span class="stat-value" style="color: #28a745;">+${maxChange.toFixed(2)}%</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">最大跌幅</span>
+            <span class="stat-value" style="color: #dc3545;">${minChange.toFixed(2)}%</span>
+        </div>
+    `;
+}
+
+function displayDataTable(historyData) {
+    const tbody = document.getElementById('data-table-body');
+    tbody.innerHTML = '';
+    
+    // 只显示最近100条数据，避免表格过长
+    const displayData = historyData.slice(-100).reverse();
+    
+    displayData.forEach(item => {
+        const row = document.createElement('tr');
+        const changeClass = item.change >= 0 ? 'positive' : 'negative';
+        const changeColor = item.change >= 0 ? '#28a745' : '#dc3545';
+        const changeSign = item.change >= 0 ? '+' : '';
+        
+        row.innerHTML = `
+            <td>${item.date}</td>
+            <td>${item.net_value.toFixed(4)}</td>
+            <td style="color: ${changeColor}; font-weight: bold;">
+                ${changeSign}${item.change.toFixed(2)}%
+            </td>
+        `;
+        tbody.appendChild(row);
+    });
+    
+    if (historyData.length > 100) {
+        const infoRow = document.createElement('tr');
+        infoRow.innerHTML = `
+            <td colspan="3" style="text-align: center; color: #666; font-style: italic;">
+                仅显示最近100条数据，共${historyData.length}条
+            </td>
+        `;
+        tbody.appendChild(infoRow);
+    }
 }
 
 function showError(message) {

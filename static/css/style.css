@@ -106,6 +106,12 @@ nav {
     border-color: #667eea;
 }
 
+.fund-code-hint {
+    margin-top: 5px;
+    color: #666;
+    font-size: 12px;
+}
+
 .btn {
     padding: 10px 20px;
     border: none;
@@ -308,5 +314,118 @@ nav {
     display: flex;
     gap: 10px;
     margin-top: 20px;
+}
+
+.fund-info-section {
+    margin-bottom: 20px;
+    padding: 15px;
+    background: #e7f3ff;
+    border-radius: 5px;
+    border-left: 4px solid #2196F3;
+}
+
+.fund-info-section h4 {
+    color: #333;
+    margin-bottom: 10px;
+}
+
+.fund-info-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 0;
+    color: #666;
+}
+
+.data-section {
+    margin-top: 20px;
+    padding: 15px;
+    background: white;
+    border-radius: 5px;
+}
+
+.data-section h4 {
+    color: #333;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.btn-toggle {
+    padding: 5px 15px;
+    font-size: 14px;
+    background: #667eea;
+    color: white;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.btn-toggle:hover {
+    background: #5568d3;
+}
+
+.data-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 15px;
+    padding: 10px;
+    background: #f8f9fa;
+    border-radius: 5px;
+}
+
+.stat-item {
+    text-align: center;
+}
+
+.stat-item .stat-label {
+    font-size: 12px;
+    color: #666;
+    display: block;
+}
+
+.stat-item .stat-value {
+    font-size: 18px;
+    font-weight: bold;
+    color: #333;
+    display: block;
+    margin-top: 5px;
+}
+
+.data-table-container {
+    max-height: 400px;
+    overflow-y: auto;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+}
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.data-table thead {
+    background: #667eea;
+    color: white;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.data-table th,
+.data-table td {
+    padding: 10px;
+    text-align: left;
+    border-bottom: 1px solid #eee;
+}
+
+.data-table tbody tr:hover {
+    background: #f5f5f5;
+}
+
+.data-table tbody tr:nth-child(even) {
+    background: #fafafa;
 }
 

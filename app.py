@@ -29,19 +29,43 @@ def analyze_fund(fund_code):
     :return: JSON格式的分析结果
     """
     try:
+        print(f"\n{'='*60}")
+        print(f"收到分析请求，基金代码: {fund_code}")
+        print(f"{'='*60}")
+        
         # 获取基金数据
+        print(f"开始获取基金数据...")
         fund_data = data_fetcher.get_fund_data(fund_code, days=365)
         
+        print(f"获取结果: fund_data = {fund_data is not None}")
+        if fund_data:
+            print(f"  - 历史数据条数: {len(fund_data.get('history', [])) if fund_data.get('history') else 0}")
+            print(f"  - 是否模拟数据: {fund_data.get('is_mock_data', False)}")
+        
         if not fund_data or not fund_data.get('history'):
+            print(f"错误: 无法获取基金数据")
             return jsonify({'error': '无法获取基金数据，请检查基金代码是否正确'}), 400
         
         # 进行分析
+        print(f"开始进行技术分析...")
         advisor = TimingAdvisor(fund_data)
         result = advisor.analyze()
+        print(f"分析完成")
+        
+        # 添加原始数据到返回结果中
+        result['fund_info'] = fund_data.get('info', {})
+        result['history_data'] = fund_data.get('history', [])
+        result['is_mock_data'] = fund_data.get('is_mock_data', False)
+        
+        print(f"返回结果，是否模拟数据: {result.get('is_mock_data', False)}")
+        print(f"{'='*60}\n")
         
         return jsonify(result)
     
     except Exception as e:
+        print(f"\n错误: 分析基金失败: {str(e)}")
+        import traceback
+        traceback.print_exc()
         app.logger.error(f'分析基金失败: {str(e)}', exc_info=True)
         return jsonify({'error': f'分析失败：{str(e)}'}), 500
 
@@ -161,7 +185,19 @@ def internal_error(error):
 
 
 if __name__ == '__main__':
+    import sys
+    # 确保输出不被缓冲
+    sys.stdout.reconfigure(encoding='utf-8') if hasattr(sys.stdout, 'reconfigure') else None
+    
+    print(f'\n{"="*60}')
+    print(f'基金投资建议系统')
+    print(f'{"="*60}')
     print(f'服务器启动在 http://127.0.0.1:{PORT}')
     print(f'局域网访问: http://{HOST}:{PORT}')
+    print(f'调试模式: {"开启" if DEBUG else "关闭"}')
+    print(f'{"="*60}\n')
+    print(f'等待请求...\n')
+    print(f'提示: 所有API请求和数据处理日志都会显示在这里\n')
+    
     app.run(debug=DEBUG, host=HOST, port=PORT)
 

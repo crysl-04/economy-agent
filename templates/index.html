@@ -24,6 +24,9 @@
                     <label for="fund-code">基金代码：</label>
                     <input type="text" id="fund-code" placeholder="请输入基金代码，如：000001" maxlength="6">
                     <button id="analyze-btn" class="btn btn-primary">分析</button>
+                    <div class="fund-code-hint">
+                        <small>常用代码：000001(华夏成长)、110022(易方达消费)、510050(华夏50ETF)</small>
+                    </div>
                 </div>
                 
                 <div id="loading" class="loading" style="display: none;">
@@ -32,6 +35,32 @@
 
                 <div id="analysis-result" class="result-card" style="display: none;">
                     <h3>分析结果</h3>
+                    
+                    <!-- 基金基本信息 -->
+                    <div id="fund-info-section" class="fund-info-section"></div>
+                    
+                    <!-- 数据展示区域 -->
+                    <div id="data-section" class="data-section">
+                        <h4>历史净值数据 
+                            <button id="toggle-data-btn" class="btn-toggle">显示数据</button>
+                        </h4>
+                        <div id="data-content" style="display: none;">
+                            <div id="data-stats" class="data-stats"></div>
+                            <div id="data-table-container" class="data-table-container">
+                                <table id="data-table" class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>日期</th>
+                                            <th>净值</th>
+                                            <th>涨跌幅(%)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="data-table-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    
                     <div id="advice-section" class="advice-section"></div>
                     <div id="indicators-section" class="indicators-section"></div>
                     <div id="trend-section" class="trend-section"></div>
